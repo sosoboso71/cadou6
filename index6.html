@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="UTF-8">
+<style>
+    body {
+        margin: 0;
+        overflow: hidden;
+        background: transparent;
+    }
+
+    #fx {
+        position: absolute;
+        width: 100%;
+        height: 100%;
+        pointer-events: none;
+    }
+
+    /* RACHETA */
+    .rocket {
+        position: absolute;
+        width: 14px;
+        height: 45px;
+        background: #ff0066;
+        border-radius: 6px;
+        animation: rocketFly 0.55s ease-out forwards;
+    }
+
+    @keyframes rocketFly {
+        0% { transform: translateY(0); opacity: 1; }
+        100% { transform: translateY(-900px); opacity: 0; }
+    }
+
+    /* CONFETTI GRAVITATIONALE */
+    .confetti {
+        position: absolute;
+        width: 12px;
+        height: 30px;
+        background: var(--color);
+        opacity: 1;
+        transform: rotate(var(--rot));
+        animation: confettiFall 1.8s cubic-bezier(.25,.46,.45,.94) forwards;
+    }
+
+    @keyframes confettiFall {
+        0% { transform: translate(0,0) rotate(var(--rot)); opacity: 1; }
+        70% { transform: translate(var(--tx), var(--ty)) rotate(calc(var(--rot) + 180deg)); opacity: 1; }
+        100% { transform: translate(calc(var(--tx) * 0.7), calc(var(--ty) + 260px)) rotate(calc(var(--rot) + 260deg)); opacity: 0; }
+    }
+
+    /* CADOU ROTUND CU GRADIENT CURCUBEU + PULSARE + ROTIRE */
+    .gift-wrapper {
+        position: absolute;
+        width: 140px;
+        height: 140px;
+        padding: 10px;
+        border-radius: 50%;
+        background: conic-gradient(red, orange, yellow, green, cyan, blue, violet, red);
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        animation: pulseGlow 1.2s ease-out forwards, spinGift 2.5s linear infinite;
+        box-shadow: 0 0 25px rgba(255,255,255,0.9);
+    }
+
+    @keyframes pulseGlow {
+        0% { transform: scale(0.5); box-shadow: 0 0 4px rgba(255,255,255,0.4); }
+        50% { transform: scale(1.2); box-shadow: 0 0 30px rgba(255,255,255,1); }
+        100% { transform: scale(1); box-shadow: 0 0 15px rgba(255,255,255,0.7); }
+    }
+
+    @keyframes spinGift {
+        0% { transform: rotate(0deg) scale(1); }
+        100% { transform: rotate(360deg) scale(1); }
+    }
+
+    /* IMAGINEA CADOU – rotundă */
+    .gift-img {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: contain;
+    }
+
+    /* BUCĂȚI ROTUNDE DIN CADOU */
+    .gift-piece {
+        position: absolute;
+        width: 30px;
+        height: 30px;
+        border-radius: 50%;
+        background-size: cover;
+        background-position: center;
+        animation: pieceFly 1.3s ease-out forwards;
+    }
+
+    @keyframes pieceFly {
+        0% { transform: scale(0.3) translate(0,0); opacity: 1; }
+        100% { transform: scale(1) translate(var(--tx), var(--ty)); opacity: 0; }
+    }
+
+    /* USERNAME — TEXT PLIN CU GRADIENT CURCUBEU */
+    .uname {
+        position: absolute;
+        font-size: 64px;
+        font-weight: 900;
+        color: transparent;
+        background-image: linear-gradient(90deg, red, orange, yellow, green, cyan, blue, violet);
+        background-size: 400%;
+        -webkit-background-clip: text;
+        background-clip: text;
+        animation: rainbow 3s linear infinite, unameFade 3s ease-out forwards;
+        opacity: 0;
+        text-shadow: 0 0 12px rgba(255,255,255,0.7);
+    }
+
+    @keyframes rainbow {
+        0% { background-position: 0%; }
+        100% { background-position: 400%; }
+    }
+
+    @keyframes unameFade {
+        0% { opacity: 1; transform: scale(1); }
+        100% { opacity: 0; transform: scale(1.25); }
+    }
+</style>
+</head>
+
+<body>
+
+<div id="fx"></div>
+
+<script>
+/* SUNET EXPLOZIE */
+var explosionSound = new Audio("explosion.wav");
+explosionSound.volume = 0.55;
+
+var socket = new WebSocket("ws://localhost:62024");
+
+socket.onmessage = function (event) {
+    var msg;
+    try { msg = JSON.parse(event.data); } catch(e) { return; }
+
+    if (msg.event === "gift") {
+        var d = msg.data || {};
+        var giftName = d.giftName || "";
+        var giftImg = d.giftPictureUrl || "";
+        var username = d.nickname || d.uniqueId || "Anonim";
+
+        triggerFX(giftName, giftImg, username);
+    }
+};
+
+var giftFX = {
+    "Popular Vote": ["#ff0066", "#00ccff", "#ffff00", "#ff6600"],
+    "Rose": ["#ff0033", "#ff6699", "#ff3366"],
+    "Lion": ["#ffaa00", "#ffdd55", "#ff8800"],
+    "Universe": ["#0033ff", "#6600ff", "#00ccff"],
+    "Crown": ["#ffd700", "#fff5a0", "#ffcc00"],
+    "Dragon": ["#ff3300", "#ff6600", "#cc0000"]
+};
+
+function triggerFX(giftName, giftImg, username) {
+    var colors = giftFX[giftName] || ["#ff0066", "#00ccff", "#ffff00"];
+    rocketBurst(username, giftImg, colors);
+}
+
+function rocketBurst(username, giftImg, colors) {
+    var fx = document.getElementById("fx");
+
+    var rocket = document.createElement("div");
+    rocket.className = "rocket";
+
+    var x = Math.random() * window.innerWidth;
+    rocket.style.left = x + "px";
+    rocket.style.bottom = "0px";
+
+    fx.appendChild(rocket);
+
+    setTimeout(function () {
+        explode(x, window.innerHeight * 0.50, username, giftImg, colors);
+        rocket.remove();
+    }, 500);
+}
+
+function explode(x, y, username, giftImg, colors) {
+    var fx = document.getElementById("fx");
+
+    explosionSound.currentTime = 0;
+    explosionSound.play();
+
+    /* CADOU ROTUND */
+    if (giftImg) {
+        var wrap = document.createElement("div");
+        wrap.className = "gift-wrapper";
+        wrap.style.left = (x - 70) + "px";
+        wrap.style.top = (y - 70) + "px";
+
+        var img = document.createElement("img");
+        img.src = giftImg;
+        img.className = "gift-img";
+
+        wrap.appendChild(img);
+        fx.appendChild(wrap);
+
+        /* DEZINTEGRARE ÎN BUCĂȚI ROTUNDE */
+        setTimeout(function () {
+            for (var i = 0; i < 40; i++) {
+                var piece = document.createElement("div");
+                piece.className = "gift-piece";
+
+                piece.style.left = x + "px";
+                piece.style.top = y + "px";
+
+                piece.style.backgroundImage = "url('" + giftImg + "')";
+
+                var angle = Math.random() * 2 * Math.PI;
+                var distance = 150 + Math.random() * 220;
+
+                piece.style.setProperty("--tx", Math.cos(angle) * distance + "px");
+                piece.style.setProperty("--ty", Math.sin(angle) * distance + "px");
+
+                fx.appendChild(piece);
+
+                (function(p){
+                    setTimeout(function(){ p.remove(); }, 1300);
+                })(piece);
+            }
+        }, 250);
+
+        setTimeout(function () { wrap.remove(); }, 1600);
+    }
+
+    /* USERNAME CURCUBEU PLIN */
+    var name = document.createElement("div");
+    name.className = "uname";
+    name.innerText = username;
+    name.style.left = (x - 200) + "px";
+    name.style.top = (y + 120) + "px";
+    fx.appendChild(name);
+    setTimeout(function () { name.remove(); }, 3000);
+
+    /* CONFETTI GRAVITATIONALE */
+    for (var i = 0; i < 80; i++) {
+        var c = document.createElement("div");
+        c.className = "confetti";
+
+        var angle = Math.random() * 2 * Math.PI;
+        var distance = 250 + Math.random() * 250;
+
+        c.style.left = x + "px";
+        c.style.top = y + "px";
+
+        c.style.setProperty("--tx", Math.cos(angle) * distance + "px");
+        c.style.setProperty("--ty", Math.sin(angle) * distance + "px");
+        c.style.setProperty("--color", colors[Math.floor(Math.random() * colors.length)]);
+        c.style.setProperty("--rot", (Math.random() * 360) + "deg");
+
+        fx.appendChild(c);
+
+        (function(cc){
+            setTimeout(function(){ cc.remove(); }, 1800);
+        })(c);
+    }
+}
+</script>
+
+</body>
+</html>
